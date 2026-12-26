@@ -1,0 +1,6 @@
+{
+  "name": "Calworld",
+  "description": "A Google Calendar workspace set inside a living 2.5D illustrated forest world with sunlit canopy rays, dynamic time-of-day lighting, and gentle woodland creatures.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
