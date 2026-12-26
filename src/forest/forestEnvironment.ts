@@ -5,6 +5,7 @@ import {
   applyDappledGroundShader,
   applyWindAndRimShader,
   createSkyDomeMaterial,
+  createValleyMistMaterial,
   createVolumetricGodrayMaterial,
   type GroundDappleUniforms,
   type WindUniforms,
@@ -14,6 +15,7 @@ import {
 export interface ForestEnvironment {
   group: THREE.Group;
   skyMat: THREE.ShaderMaterial;
+  mistMat: THREE.ShaderMaterial;
   godrayMat: THREE.ShaderMaterial;
   godrayGroup: THREE.Group;
   mushroomCapMat: THREE.MeshStandardMaterial;
@@ -261,49 +263,53 @@ export function createForestEnvironment(
   group.add(terrainMesh);
   disposables.push(terrainGeo, terrainMat);
 
-  // Subtle flat weathered stepping stones tucked naturally along the blended footpath
-  const stepGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.06, 12);
-  stepGeo.scale(1.25, 1, 0.82);
+  // Subtle weathered stepping stones nestled cleanly into the footpath earth
+  const stepGeo = new THREE.CylinderGeometry(0.24, 0.3, 0.05, 12);
+  stepGeo.scale(1.25, 1, 0.8);
   const stepMat = new THREE.MeshStandardMaterial({
-    color: 0x626b63,
-    roughness: 0.95,
+    color: 0x565c55,
+    roughness: 0.96,
     metalness: 0.0,
-    envMapIntensity: 0.22,
+    envMapIntensity: 0.14,
   });
   disposables.push(stepGeo, stepMat);
-  for (let sx = -7.5; sx <= 7.5; sx += 1.65) {
-    const jx = sx + (rand() - 0.5) * 0.28;
-    const jz = footpathZAt(jx) + (rand() - 0.5) * 0.22;
+  for (let sx = -6.8; sx <= 6.8; sx += 1.95) {
+    const jx = sx + (rand() - 0.5) * 0.25;
+    const jz = footpathZAt(jx) + (rand() - 0.5) * 0.18;
     const st = new THREE.Mesh(stepGeo, stepMat);
-    st.position.set(jx, groundHeightAt(jx, jz) + 0.008, jz);
+    st.position.set(jx, groundHeightAt(jx, jz) + 0.004, jz);
     st.rotation.y = rand() * Math.PI;
-    st.scale.setScalar(0.72 + rand() * 0.42);
+    st.scale.setScalar(0.66 + rand() * 0.32);
     st.receiveShadow = true;
     group.add(st);
   }
 
-  // 3. Three Layered Firewatch-Inspired Mountain Ridges (smooth atmospheric separation)
+  // 3. Four Layered Firewatch & Alto-Inspired Mountain Ridges + Valley Mist Veils
   const mountainMats: THREE.MeshStandardMaterial[] = [];
   const ridgeConfigs = [
-    { z: -36, width: 112, height: 14, amp: 4.2, baseColor: 0x2b555a, seed: 11 },
-    { z: -54, width: 138, height: 21, amp: 6.8, baseColor: 0x3d6d7a, seed: 23 },
-    { z: -76, width: 170, height: 28, amp: 9.2, baseColor: 0x568496, seed: 37 },
+    { z: -31, width: 108, height: 12.5, amp: 3.4, baseColor: 0x22464b, seed: 7, treed: true },
+    { z: -45, width: 128, height: 17.5, amp: 5.4, baseColor: 0x2f5a63, seed: 16, treed: false },
+    { z: -63, width: 156, height: 24.0, amp: 7.8, baseColor: 0x426f7e, seed: 28, treed: false },
+    { z: -84, width: 192, height: 31.0, amp: 10.6, baseColor: 0x5c899c, seed: 41, treed: false },
   ];
 
   for (const rc of ridgeConfigs) {
-    const geo = new THREE.PlaneGeometry(rc.width, rc.height, 96, 6);
+    const geo = new THREE.PlaneGeometry(rc.width, rc.height, 128, 6);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const topMask = Math.max(0, (y + rc.height * 0.5) / rc.height);
-      // Graceful saddle valley near x = 0 so sky, godrays, and crescent moon shine cleanly
-      const valleyDip = Math.exp(-(x * x) / 280) * rc.amp * 0.42;
+      const valleyDip = Math.exp(-(x * x) / 310) * rc.amp * 0.45;
+      const treeCrest = rc.treed
+        ? (Math.sin(x * 1.45 + rc.seed) * 0.24 + Math.cos(x * 2.8 - rc.seed) * 0.14) * topMask
+        : 0;
       const crest =
-        Math.sin(x * 0.085 + rc.seed) * rc.amp * 0.52 +
-        Math.cos(x * 0.19 - rc.seed * 0.7) * rc.amp * 0.28 +
-        Math.sin(x * 0.42 + rc.seed * 1.4) * rc.amp * 0.14 -
-        valleyDip;
+        Math.sin(x * 0.08 + rc.seed) * rc.amp * 0.52 +
+        Math.cos(x * 0.175 - rc.seed * 0.7) * rc.amp * 0.28 +
+        Math.sin(x * 0.39 + rc.seed * 1.3) * rc.amp * 0.14 -
+        valleyDip +
+        treeCrest;
       pos.setY(i, y + crest * topMask);
     }
     geo.computeVertexNormals();
@@ -311,14 +317,25 @@ export function createForestEnvironment(
       color: rc.baseColor,
       roughness: 1.0,
       metalness: 0.0,
-      envMapIntensity: 0.1,
+      envMapIntensity: 0.06,
     });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(0, rc.height * 0.3 - 2.2, rc.z);
+    mesh.position.set(0, rc.height * 0.3 - 2.4, rc.z);
     group.add(mesh);
     mountainMats.push(mat);
     disposables.push(geo, mat);
   }
+
+  // Drifting Valley Mist Veils for crisp Firewatch aerial separation
+  const mistMat = createValleyMistMaterial();
+  const mistGeoNear = new THREE.PlaneGeometry(118, 9.0);
+  const mistGeoFar = new THREE.PlaneGeometry(152, 11.5);
+  const mistNear = new THREE.Mesh(mistGeoNear, mistMat);
+  mistNear.position.set(0, 1.95, -27.5);
+  const mistFar = new THREE.Mesh(mistGeoFar, mistMat);
+  mistFar.position.set(0, 3.15, -40.5);
+  group.add(mistNear, mistFar);
+  disposables.push(mistMat, mistGeoNear, mistGeoFar);
 
   // 4. Lush Composite Hero Ancient Oaks & Silver Birches framing the glade
   const oakBarkMat = new THREE.MeshStandardMaterial({
@@ -334,30 +351,45 @@ export function createForestEnvironment(
     gradientMap: textures.toonGradient,
     color: 0xe4e0d6,
   });
+  const oakCanopyDeepMat = new THREE.MeshToonMaterial({
+    color: 0x2b5f35,
+    gradientMap: textures.toonGradient,
+  });
   const oakCanopyMat = new THREE.MeshToonMaterial({
     color: 0x3b7a42,
     gradientMap: textures.toonGradient,
   });
   const oakCanopyLightMat = new THREE.MeshToonMaterial({
-    color: 0x529248,
+    color: 0x569449,
     gradientMap: textures.toonGradient,
+  });
+  applyWindAndRimShader(oakCanopyDeepMat, windUniforms, {
+    minY: -0.9,
+    maxY: 2.2,
+    swayScale: 0.2,
+    weightPower: 1.35,
+    rimStrength: 0.15,
   });
   applyWindAndRimShader(oakCanopyMat, windUniforms, {
     minY: -0.9,
     maxY: 2.2,
     swayScale: 0.22,
     weightPower: 1.35,
-    rimStrength: 0.22,
+    rimStrength: 0.2,
   });
   applyWindAndRimShader(oakCanopyLightMat, windUniforms, {
     minY: -0.9,
     maxY: 2.2,
     swayScale: 0.25,
     weightPower: 1.35,
-    rimStrength: 0.26,
+    rimStrength: 0.24,
   });
   const birchCanopyMat = new THREE.MeshToonMaterial({
     color: 0x6ea64d,
+    gradientMap: textures.toonGradient,
+  });
+  const birchCanopyWarmMat = new THREE.MeshToonMaterial({
+    color: 0x86b554,
     gradientMap: textures.toonGradient,
   });
   applyWindAndRimShader(birchCanopyMat, windUniforms, {
@@ -365,7 +397,14 @@ export function createForestEnvironment(
     maxY: 2.0,
     swayScale: 0.24,
     weightPower: 1.3,
-    rimStrength: 0.24,
+    rimStrength: 0.22,
+  });
+  applyWindAndRimShader(birchCanopyWarmMat, windUniforms, {
+    minY: -0.8,
+    maxY: 2.0,
+    swayScale: 0.26,
+    weightPower: 1.3,
+    rimStrength: 0.25,
   });
   const shadowMat = new THREE.MeshBasicMaterial({
     map: textures.contactShadow,
@@ -376,9 +415,11 @@ export function createForestEnvironment(
   disposables.push(
     oakBarkMat,
     birchBarkMat,
+    oakCanopyDeepMat,
     oakCanopyMat,
     oakCanopyLightMat,
     birchCanopyMat,
+    birchCanopyWarmMat,
     shadowMat
   );
 
@@ -389,9 +430,19 @@ export function createForestEnvironment(
     new THREE.Vector2(0.19, 4.3),
   ];
   const oakTrunkGeo = new THREE.LatheGeometry(trunkProfile, 14);
-  const birchTrunkGeo = new THREE.CylinderGeometry(0.075, 0.15, 5.35, 14, 5);
-  birchTrunkGeo.translate(0, 2.675, 0);
-  const branchGeo = new THREE.CylinderGeometry(0.075, 0.15, 2.0, 9);
+  const birchTrunkGeo = new THREE.CylinderGeometry(0.068, 0.145, 5.45, 14, 10);
+  birchTrunkGeo.translate(0, 2.725, 0);
+  // Subtle organic botanical curve along birch trunks so they never look like straight poles
+  const bPos = birchTrunkGeo.attributes.position;
+  for (let i = 0; i < bPos.count; i++) {
+    const y = bPos.getY(i);
+    const t = Math.max(0, y / 5.45);
+    bPos.setX(i, bPos.getX(i) + Math.sin(t * Math.PI * 0.92) * 0.22);
+    bPos.setZ(i, bPos.getZ(i) + Math.sin(t * Math.PI * 1.4) * 0.08);
+  }
+  birchTrunkGeo.computeVertexNormals();
+
+  const branchGeo = new THREE.CylinderGeometry(0.072, 0.145, 2.0, 9);
   branchGeo.translate(0, 1.0, 0);
   const canopyGeoA = createLushCanopyPuffGeo(1.28, 1.1);
   const canopyGeoB = createLushCanopyPuffGeo(1.02, 2.9);
@@ -408,14 +459,14 @@ export function createForestEnvironment(
   );
 
   const heroTrees = [
-    { kind: 'oak', x: -8.2, z: 0.6, s: 1.04, rot: 0.4 },
-    { kind: 'birch', x: -6.1, z: -2.2, s: 0.91, rot: 1.2 },
-    { kind: 'oak', x: -10.8, z: -4.2, s: 1.25, rot: 2.1 },
-    { kind: 'birch', x: 6.2, z: -1.8, s: 0.92, rot: -0.7 },
-    { kind: 'oak', x: 8.5, z: 0.8, s: 1.05, rot: -1.4 },
-    { kind: 'oak', x: 11.2, z: -4.5, s: 1.22, rot: 0.8 },
-    { kind: 'birch', x: -13.6, z: -0.8, s: 1.08, rot: 0.1 },
-    { kind: 'birch', x: 13.8, z: -1.2, s: 1.05, rot: 1.8 },
+    { kind: 'oak', x: -8.3, z: 0.7, s: 1.04, rot: 0.4 },
+    { kind: 'birch', x: -6.15, z: -2.35, s: 0.9, rot: 1.2 },
+    { kind: 'oak', x: -11.0, z: -4.2, s: 1.24, rot: 2.1 },
+    { kind: 'birch', x: 6.25, z: -1.9, s: 0.92, rot: -0.7 },
+    { kind: 'oak', x: 8.6, z: 0.85, s: 1.05, rot: -1.4 },
+    { kind: 'oak', x: 11.4, z: -4.5, s: 1.22, rot: 0.8 },
+    { kind: 'birch', x: -13.7, z: -0.7, s: 1.08, rot: 0.1 },
+    { kind: 'birch', x: 13.9, z: -1.1, s: 1.04, rot: 1.8 },
   ];
 
   for (const spec of heroTrees) {
@@ -447,15 +498,15 @@ export function createForestEnvironment(
       b2.castShadow = true;
       treeGroup.add(b1, b2);
 
-      // Multi-lobe Ghibli-style rounded sunlit crown
+      // 3-tone illustrated layered oak crown (shaded base -> mid canopy -> sunlit upper ridge)
       const puffs = [
-        { g: canopyGeoA, mat: oakCanopyMat, p: [0.0, 4.95, 0.0] as [number, number, number], s: 1.08 },
-        { g: canopyGeoB, mat: oakCanopyMat, p: [-1.25, 4.35, 0.2] as [number, number, number], s: 1.02 },
-        { g: canopyGeoB, mat: oakCanopyMat, p: [1.18, 4.45, -0.18] as [number, number, number], s: 1.0 },
-        { g: canopyGeoB, mat: oakCanopyLightMat, p: [-0.35, 5.45, 0.3] as [number, number, number], s: 0.96 },
-        { g: canopyGeoC, mat: oakCanopyLightMat, p: [0.75, 5.25, 0.35] as [number, number, number], s: 1.02 },
-        { g: canopyGeoC, mat: oakCanopyMat, p: [0.1, 4.15, 0.95] as [number, number, number], s: 1.05 },
-        { g: canopyGeoC, mat: oakCanopyLightMat, p: [-0.95, 4.88, -0.45] as [number, number, number], s: 0.9 },
+        { g: canopyGeoA, mat: oakCanopyDeepMat, p: [0.0, 4.75, -0.05] as [number, number, number], s: 1.1 },
+        { g: canopyGeoB, mat: oakCanopyDeepMat, p: [-1.25, 4.25, 0.16] as [number, number, number], s: 1.04 },
+        { g: canopyGeoB, mat: oakCanopyMat, p: [1.18, 4.38, -0.18] as [number, number, number], s: 1.02 },
+        { g: canopyGeoB, mat: oakCanopyLightMat, p: [-0.35, 5.48, 0.28] as [number, number, number], s: 0.98 },
+        { g: canopyGeoC, mat: oakCanopyLightMat, p: [0.78, 5.25, 0.34] as [number, number, number], s: 1.02 },
+        { g: canopyGeoC, mat: oakCanopyMat, p: [0.1, 4.18, 0.92] as [number, number, number], s: 1.04 },
+        { g: canopyGeoC, mat: oakCanopyMat, p: [-0.95, 4.92, -0.42] as [number, number, number], s: 0.92 },
       ];
       for (const pf of puffs) {
         const m = new THREE.Mesh(pf.g, pf.mat);
@@ -471,24 +522,28 @@ export function createForestEnvironment(
       treeGroup.add(trunk);
 
       const b1 = new THREE.Mesh(branchGeo, birchBarkMat);
-      b1.scale.set(0.45, 0.5, 0.45);
-      b1.position.set(0.02, 3.85, 0.01);
-      b1.rotation.z = 0.42;
+      b1.scale.set(0.42, 0.54, 0.42);
+      b1.position.set(0.14, 3.65, 0.04);
+      b1.rotation.z = 0.48;
       const b2 = new THREE.Mesh(branchGeo, birchBarkMat);
-      b2.scale.set(0.36, 0.4, 0.36);
-      b2.position.set(-0.02, 4.15, -0.02);
-      b2.rotation.z = -0.38;
-      treeGroup.add(b1, b2);
+      b2.scale.set(0.36, 0.46, 0.36);
+      b2.position.set(0.11, 4.05, -0.02);
+      b2.rotation.z = -0.42;
+      const b3 = new THREE.Mesh(branchGeo, birchBarkMat);
+      b3.scale.set(0.3, 0.36, 0.3);
+      b3.position.set(0.12, 4.45, 0.02);
+      b3.rotation.x = 0.38;
+      treeGroup.add(b1, b2, b3);
 
       const puffs = [
-        { g: canopyGeoB, p: [0.0, 5.25, 0.0] as [number, number, number], s: 1.02 },
-        { g: canopyGeoC, p: [-0.7, 4.65, 0.2] as [number, number, number], s: 0.94 },
-        { g: canopyGeoC, p: [0.66, 4.78, -0.15] as [number, number, number], s: 0.92 },
-        { g: canopyGeoC, p: [0.12, 5.9, 0.12] as [number, number, number], s: 0.8 },
-        { g: canopyGeoC, p: [-0.28, 4.32, -0.45] as [number, number, number], s: 0.82 },
+        { g: canopyGeoB, mat: birchCanopyMat, p: [0.12, 5.28, 0.05] as [number, number, number], s: 1.0 },
+        { g: canopyGeoC, mat: birchCanopyMat, p: [-0.62, 4.65, 0.2] as [number, number, number], s: 0.92 },
+        { g: canopyGeoC, mat: birchCanopyWarmMat, p: [0.74, 4.82, -0.1] as [number, number, number], s: 0.9 },
+        { g: canopyGeoC, mat: birchCanopyWarmMat, p: [0.18, 5.92, 0.12] as [number, number, number], s: 0.8 },
+        { g: canopyGeoC, mat: birchCanopyMat, p: [-0.22, 4.32, -0.42] as [number, number, number], s: 0.82 },
       ];
       for (const pf of puffs) {
-        const m = new THREE.Mesh(pf.g, birchCanopyMat);
+        const m = new THREE.Mesh(pf.g, pf.mat);
         m.position.set(...pf.p);
         m.scale.setScalar(pf.s);
         m.castShadow = true;
@@ -499,10 +554,10 @@ export function createForestEnvironment(
     group.add(treeGroup);
   }
 
-  // 5. Instanced Scalloped Evergreen Conifer Forest (112 trees with open sunlit center saddle)
-  const pineCount = 112;
+  // 5. Instanced Scalloped Evergreen Conifer Groves (98 clustered trees preserving central vista)
+  const pineCount = 98;
   const pineCrownGeo = createConiferCrownGeo();
-  const pineTrunkGeo = new THREE.CylinderGeometry(0.13, 0.22, 1.85, 8);
+  const pineTrunkGeo = new THREE.CylinderGeometry(0.12, 0.21, 1.85, 8);
   pineTrunkGeo.translate(0, 0.92, 0);
   const pineCrownMat = new THREE.MeshToonMaterial({
     color: 0xffffff,
@@ -511,15 +566,15 @@ export function createForestEnvironment(
   applyWindAndRimShader(pineCrownMat, windUniforms, {
     minY: 1.2,
     maxY: 6.1,
-    swayScale: 0.22,
+    swayScale: 0.21,
     weightPower: 1.75,
-    rimStrength: 0.18,
+    rimStrength: 0.16,
   });
   const pineTrunkMat = new THREE.MeshStandardMaterial({
     map: textures.barkAlbedo,
     roughness: 0.96,
-    envMapIntensity: 0.18,
-    color: 0xb09b82,
+    envMapIntensity: 0.16,
+    color: 0x9c8974,
   });
 
   const pineCrowns = new THREE.InstancedMesh(pineCrownGeo, pineCrownMat, pineCount);
@@ -530,34 +585,40 @@ export function createForestEnvironment(
 
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
-  const pineColors = [0x265441, 0x30634b, 0x22483b, 0x3a6f52];
+  const pineColors = [0x245240, 0x2e614a, 0x20473a, 0x396c52];
   for (let i = 0; i < pineCount; i++) {
-    let px = (rand() - 0.5) * 58;
-    let pz = -6.8 - rand() * 24;
-    if (i < 24) {
-      const side = i % 2 === 0 ? -1 : 1;
-      px = side * (9.8 + rand() * 14);
-      pz = -6.5 - rand() * 6.0;
-    } else if (Math.abs(px) < 4.0 && pz > -19) {
-      px += px >= 0 ? 4.8 : -4.8;
+    // Organic flanking groves + deep wooded horizon skirt while leaving a luminous center clearing
+    const side = i % 2 === 0 ? -1 : 1;
+    let px: number;
+    let pz: number;
+    if (i < 58) {
+      px = side * (5.2 + Math.pow(rand(), 0.78) * 19.5);
+      pz = -5.4 - rand() * 17.5;
+    } else {
+      px = (rand() - 0.5) * 56;
+      pz = -18.5 - rand() * 11.5;
+      if (Math.abs(px) < 3.4) px += px >= 0 ? 3.8 : -3.8;
     }
     const py = groundHeightAt(px, pz) - 0.08;
-    const scale = 0.74 + rand() * 0.42;
+    const scale = 0.7 + rand() * 0.48;
     dummy.position.set(px, py, pz);
     dummy.rotation.set(
-      (rand() - 0.5) * 0.06,
+      (rand() - 0.5) * 0.05,
       rand() * Math.PI * 2,
-      (rand() - 0.5) * 0.07
+      (rand() - 0.5) * 0.06
     );
-    dummy.scale.set(scale * (0.88 + rand() * 0.24), scale * (0.94 + rand() * 0.16), scale * (0.88 + rand() * 0.24));
+    dummy.scale.set(
+      scale * (0.86 + rand() * 0.24),
+      scale * (0.94 + rand() * 0.22),
+      scale * (0.86 + rand() * 0.24)
+    );
     dummy.updateMatrix();
     pineCrowns.setMatrixAt(i, dummy.matrix);
     pineTrunks.setMatrixAt(i, dummy.matrix);
-    // Slightly shift distant pines cooler for painterly aerial depth
-    const depthShift = pz < -16 ? 0.04 : 0;
+    const depthShift = pz < -16 ? 0.05 : 0;
     tint
       .setHex(pineColors[i % pineColors.length])
-      .offsetHSL((rand() - 0.5) * 0.025 + depthShift, -depthShift * 0.5, (rand() - 0.5) * 0.05);
+      .offsetHSL((rand() - 0.5) * 0.02 + depthShift, -depthShift * 0.55, (rand() - 0.5) * 0.045);
     pineCrowns.setColorAt(i, tint);
   }
   pineCrowns.instanceMatrix.needsUpdate = true;
@@ -568,8 +629,8 @@ export function createForestEnvironment(
   group.add(pineTrunks, pineCrowns);
   disposables.push(pineCrownGeo, pineTrunkGeo, pineCrownMat, pineTrunkMat);
 
-  // 6. Instanced Soft Curved Meadow Grass Tufts (vertex colored, NO glowing white rim!)
-  const grassCount = 360;
+  // 6. Curated Clustered Meadow Grass Tufts (restraint over clutter)
+  const grassCount = 240;
   const grassGeo = createGrassTuftGeo();
   const grassMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -584,20 +645,28 @@ export function createForestEnvironment(
     maxY: 0.28,
     swayScale: 0.1,
     weightPower: 1.75,
-    rimStrength: 0.0, // eliminates harsh white grazing highlights on grass tips
+    rimStrength: 0.0,
     flutterFreq: 3.0,
   });
   const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
   const grassTints = [0xffffff, 0xe8f3d8, 0xd8ebd0, 0xf2f0d4];
+  const grassClusterCenters = [
+    [-6.2, 2.8], [-4.8, 1.5], [5.4, 2.7], [6.6, 1.4],
+    [-8.0, -0.5], [8.2, -0.4], [-3.2, -1.8], [3.6, -2.1],
+    [-10.4, 1.9], [10.6, 2.1], [-2.0, 6.2], [2.4, 6.3],
+  ];
   for (let i = 0; i < grassCount; i++) {
-    const gx = (rand() - 0.5) * 30;
-    const gz = -8.0 + rand() * 14.2;
+    const c = grassClusterCenters[i % grassClusterCenters.length];
+    const angle = rand() * Math.PI * 2;
+    const rad = Math.pow(rand(), 0.7) * 2.4;
+    const gx = c[0] + Math.cos(angle) * rad;
+    const gz = c[1] + Math.sin(angle) * rad;
     const pathDist = Math.abs(gz - footpathZAt(gx));
-    const adjustedZ = pathDist < 0.85 ? gz + (gz >= footpathZAt(gx) ? 0.92 : -0.92) : gz;
+    const adjustedZ = pathDist < 0.92 ? gz + (gz >= footpathZAt(gx) ? 0.98 : -0.98) : gz;
     const gy = groundHeightAt(gx, adjustedZ) - 0.015;
     dummy.position.set(gx, gy, adjustedZ);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.setScalar(0.76 + rand() * 0.48);
+    dummy.scale.setScalar(0.72 + rand() * 0.45);
     dummy.updateMatrix();
     grassMesh.setMatrixAt(i, dummy.matrix);
     tint.setHex(grassTints[i % grassTints.length]);
@@ -649,34 +718,34 @@ export function createForestEnvironment(
   group.add(fernMesh);
   disposables.push(fernGeo, fernMat);
 
-  // 8. Smooth River Boulders & Glowing Ori-style Bioluminescent Mushroom Clusters
+  // 8. Smooth River Boulders & Subtle Bioluminescent Mushroom Clusters (keeps sculptural boulder contrast)
   const stoneGeo = createSmoothBoulderGeo(0.62);
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: 0x4b5952,
-    roughness: 0.94,
+    color: 0x45524b,
+    roughness: 0.95,
     metalness: 0.0,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.18,
     bumpMap: textures.groundBump,
     bumpScale: 0.06,
   });
-  const stemGeo = new THREE.CylinderGeometry(0.02, 0.032, 0.17, 8);
-  stemGeo.translate(0, 0.085, 0);
-  const capGeo = new THREE.SphereGeometry(0.095, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
-  capGeo.translate(0, 0.15, 0);
+  const stemGeo = new THREE.CylinderGeometry(0.018, 0.028, 0.15, 8);
+  stemGeo.translate(0, 0.075, 0);
+  const capGeo = new THREE.SphereGeometry(0.082, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  capGeo.translate(0, 0.135, 0);
   const stemMat = new THREE.MeshStandardMaterial({
-    color: 0x62807a,
+    color: 0x5c7872,
     roughness: 0.85,
-    envMapIntensity: 0.2,
+    envMapIntensity: 0.16,
   });
   const mushroomCapMat = new THREE.MeshStandardMaterial({
     color: 0xb89b78,
-    emissive: 0x30f5dc,
+    emissive: 0x29dcc4,
     emissiveIntensity: 0.0,
     roughness: 0.65,
   });
   const mushroomHaloMat = new THREE.SpriteMaterial({
     map: textures.particleGlow,
-    color: 0x5efae0,
+    color: 0x4ef5da,
     transparent: true,
     opacity: 0.0,
     depthWrite: false,
@@ -703,21 +772,21 @@ export function createForestEnvironment(
     rock.receiveShadow = true;
     group.add(rock);
 
-    const clusterCenterZ = st.z + 0.78 * st.s;
+    const clusterCenterZ = st.z + 0.82 * st.s;
     const cy = groundHeightAt(st.x, clusterCenterZ);
     const halo = new THREE.Sprite(mushroomHaloMat);
-    halo.position.set(st.x, cy + 0.24, clusterCenterZ);
-    halo.scale.set(1.15 * st.s, 1.15 * st.s, 1);
+    halo.position.set(st.x, cy + 0.14, clusterCenterZ);
+    halo.scale.set(0.56 * st.s, 0.56 * st.s, 1);
     group.add(halo);
 
     for (let m = 0; m < 3; m++) {
-      const mx = st.x + (m - 1) * 0.2 + (rand() - 0.5) * 0.08;
-      const mz = clusterCenterZ + (rand() - 0.5) * 0.08;
+      const mx = st.x + (m - 1) * 0.18 + (rand() - 0.5) * 0.07;
+      const mz = clusterCenterZ + (rand() - 0.5) * 0.07;
       const my = groundHeightAt(mx, mz);
       const mush = new THREE.Group();
       mush.position.set(mx, my - 0.01, mz);
-      mush.scale.setScalar(0.82 + rand() * 0.55);
-      mush.rotation.z = (rand() - 0.5) * 0.18;
+      mush.scale.setScalar(0.8 + rand() * 0.45);
+      mush.rotation.z = (rand() - 0.5) * 0.16;
       mush.add(new THREE.Mesh(stemGeo, stemMat), new THREE.Mesh(capGeo, mushroomCapMat));
       group.add(mush);
     }
@@ -746,6 +815,7 @@ export function createForestEnvironment(
   return {
     group,
     skyMat,
+    mistMat,
     godrayMat,
     godrayGroup,
     mushroomCapMat,

@@ -222,21 +222,35 @@ export function createWoodlandTextures(maxAnisotropy: number): WoodlandTextures 
   barkBump.repeat.set(2, 2);
   barkBump.anisotropy = maxAnisotropy;
 
-  // Silver birch bark
+  // Silver birch bark with warm cream base, soft mossy shadow toward base, and tapered organic lenticels
   const brCanvas = document.createElement('canvas');
   brCanvas.width = 256;
   brCanvas.height = 512;
   const brCtx = brCanvas.getContext('2d')!;
-  brCtx.fillStyle = '#ddd9cf';
+  const brGrad = brCtx.createLinearGradient(0, 0, 0, 512);
+  brGrad.addColorStop(0, '#ebe7de');
+  brGrad.addColorStop(0.7, '#dfd9ce');
+  brGrad.addColorStop(1, '#c3bfb2');
+  brCtx.fillStyle = brGrad;
   brCtx.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 112; i++) {
+  // Soft horizontal wood paper bands
+  for (let i = 0; i < 48; i++) {
+    const y = rand() * 512;
+    const h = 4 + rand() * 14;
+    brCtx.fillStyle = rand() > 0.5 ? 'rgba(182, 174, 158, 0.16)' : 'rgba(255, 252, 245, 0.18)';
+    brCtx.fillRect(0, y, 256, h);
+  }
+  // Tapered diamond-like birch lenticels & delicate bark knots
+  for (let i = 0; i < 95; i++) {
     const x = rand() * 256;
     const y = rand() * 512;
-    const w = 10 + rand() * 32;
-    const h = 1.5 + rand() * 2.8;
-    brCtx.fillStyle = rand() > 0.3 ? 'rgba(70, 65, 58, 0.42)' : 'rgba(128, 120, 108, 0.24)';
+    const w = 14 + rand() * 44;
+    const h = 1.1 + rand() * 1.9;
+    brCtx.fillStyle = rand() > 0.25 ? 'rgba(62, 58, 52, 0.45)' : 'rgba(96, 90, 82, 0.28)';
     brCtx.beginPath();
-    brCtx.roundRect(x, y, w, h, h * 0.6);
+    brCtx.moveTo(x - w * 0.5, y);
+    brCtx.quadraticCurveTo(x, y - h, x + w * 0.5, y);
+    brCtx.quadraticCurveTo(x, y + h, x - w * 0.5, y);
     brCtx.fill();
   }
   const birchAlbedo = new THREE.CanvasTexture(brCanvas);
@@ -258,15 +272,15 @@ export function createWoodlandTextures(maxAnisotropy: number): WoodlandTextures 
   const contactShadow = new THREE.CanvasTexture(csCanvas);
   contactShadow.colorSpace = THREE.SRGBColorSpace;
 
-  // Glowing soft particle sprite
+  // Glowing soft particle sprite with delicate radial falloff
   const pgCanvas = document.createElement('canvas');
   pgCanvas.width = 64;
   pgCanvas.height = 64;
   const pgCtx = pgCanvas.getContext('2d')!;
-  const pGrad = pgCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  const pGrad = pgCtx.createRadialGradient(32, 32, 1, 32, 32, 30);
   pGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  pGrad.addColorStop(0.32, 'rgba(255, 255, 255, 0.72)');
-  pGrad.addColorStop(0.75, 'rgba(255, 255, 255, 0.14)');
+  pGrad.addColorStop(0.22, 'rgba(255, 255, 255, 0.65)');
+  pGrad.addColorStop(0.58, 'rgba(255, 255, 255, 0.14)');
   pGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   pgCtx.fillStyle = pGrad;
   pgCtx.fillRect(0, 0, 64, 64);
@@ -378,11 +392,12 @@ export function createSkyDomeMaterial(): THREE.ShaderMaterial {
           col = mix(uSkyHorizon, uSkyGround, smoothstep(0.0, -0.35, h));
         }
 
-        // Solar / Atmospheric Mie glow
+        // Solar / Atmospheric Mie glow (Alto-inspired wide horizon scatter + soft core)
         float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
-        float hazeGlow = pow(sunDot, 5.0) * 0.34;
-        float coreGlow = pow(sunDot, 48.0) * (1.0 - uMoonGlow * 0.7);
-        col += uSunColor * (hazeGlow + coreGlow);
+        float horizonBand = exp(-abs(dir.y) * 6.5) * pow(sunDot, 2.2) * 0.24;
+        float hazeGlow = pow(sunDot, 5.5) * 0.3;
+        float coreGlow = pow(sunDot, 36.0) * 0.55 * (1.0 - uMoonGlow * 0.75);
+        col += uSunColor * (horizonBand + hazeGlow + coreGlow);
 
         // Crescent Moon in night mood (lifted cleanly above central mountain saddle)
         if (uMoonGlow > 0.01 && h > 0.0) {
@@ -412,6 +427,44 @@ export function createSkyDomeMaterial(): THREE.ShaderMaterial {
         }
 
         gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+/**
+ * Soft drifting valley mist veil separating mountain silhouettes and midground evergreens.
+ */
+export function createValleyMistMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color('#DDF0E2') },
+      uOpacity: { value: 0.32 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      ${GLSL_WIND_NOISE}
+
+      void main() {
+        float drift = fbmWind(vec2(vUv.x * 4.5 + uTime * 0.03, vUv.y * 2.2));
+        float vertical = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.2, vUv.y);
+        float edges = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+        float alpha = vertical * edges * (0.55 + drift * 0.45) * uOpacity;
+        gl_FragColor = vec4(uColor, alpha);
       }
     `,
   });
@@ -457,7 +510,7 @@ export function createVolumetricGodrayMaterial(): THREE.ShaderMaterial {
         float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 2.2);
         float verticalFade = smoothstep(0.0, 0.38, vUv.y) * smoothstep(1.0, 0.42, vUv.y);
         float curtain = 0.76 + 0.24 * sin(vUv.x * 12.566 + uTime * 0.4);
-        float alpha = fresnel * verticalFade * curtain * uIntensity * 0.125;
+        float alpha = fresnel * verticalFade * curtain * uIntensity * 0.115;
         gl_FragColor = vec4(uColor, alpha);
       }
     `,
@@ -583,28 +636,31 @@ export function applyDappledGroundShader(
       '#include <color_fragment>',
       /* glsl */ `
       #include <color_fragment>
-      // Softly blended organic woodland footpath mask (replaces sharp floating ribbon)
-      float pathCenterZ = 4.85 + sin(vGroundWorldPos.x * 0.26) * 0.42;
-      float pathEdgeNoise = fbmWind(vGroundWorldPos.xz * 1.65) * 0.38 - 0.19;
+      // Softly blended organic woodland footpath mask synchronized with footpathZAt(x)
+      float pathCenterZ = 4.85 + sin(vGroundWorldPos.x * 0.24 + 0.2) * 0.46;
+      float pathEdgeNoise = fbmWind(vGroundWorldPos.xz * 1.55) * 0.4 - 0.2;
       float distFromPath = abs(vGroundWorldPos.z - pathCenterZ) + pathEdgeNoise;
-      float pathMask = 1.0 - smoothstep(0.32, 0.92, distFromPath);
-      float pebbleNoise = valueNoise(vGroundWorldPos.xz * 7.2);
-      vec3 dirtColor = mix(vec3(0.24, 0.19, 0.13), vec3(0.39, 0.32, 0.22), pebbleNoise);
-      diffuseColor.rgb = mix(diffuseColor.rgb, dirtColor, pathMask * 0.88);
+      float pathMask = 1.0 - smoothstep(0.3, 0.94, distFromPath);
+      float pebbleNoise = valueNoise(vGroundWorldPos.xz * 6.8);
+      vec3 dirtColor = mix(vec3(0.25, 0.2, 0.14), vec3(0.38, 0.31, 0.22), pebbleNoise);
+      diffuseColor.rgb = mix(diffuseColor.rgb, dirtColor, pathMask * 0.86);
 
-      // Gentle ambient occlusion shading under flanks/back forest edge
-      float backDark = smoothstep(-2.0, -14.0, vGroundWorldPos.z);
-      diffuseColor.rgb *= (1.0 - backDark * 0.18);
+      // Painterly warm/cool meadow patches + gentle ambient occlusion under tree groves
+      float meadowPatch = fbmWind(vGroundWorldPos.xz * 0.22 + vec2(3.1, -1.7));
+      diffuseColor.rgb *= mix(0.86, 1.12, meadowPatch);
+      float bankAO = smoothstep(4.5, 11.5, abs(vGroundWorldPos.x));
+      float backDark = smoothstep(-1.5, -15.0, vGroundWorldPos.z);
+      diffuseColor.rgb *= (1.0 - backDark * 0.24 - bankAO * 0.14);
 
       // Animated sunlit canopy dappled light pools
       float n1 = fbmWind(vGroundWorldPos.xz * 0.28 + vec2(uTime * 0.08, uTime * 0.04));
       float dapple = smoothstep(0.46, 0.74, n1);
       float clearingFocus = exp(-dot(vGroundWorldPos.xz - vec2(0.0, 4.6), vGroundWorldPos.xz - vec2(0.0, 4.6)) * 0.018);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.1 + uDappleColor * 0.2, dapple * uDappleIntensity * (0.35 + clearingFocus * 0.65));
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.08 + uDappleColor * 0.2, dapple * uDappleIntensity * (0.35 + clearingFocus * 0.65));
     `
     );
   };
-  material.customProgramCacheKey = () => 'dappled_ground_v2';
+  material.customProgramCacheKey = () => 'dappled_ground_v3';
 }
 
 /**

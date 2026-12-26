@@ -52,8 +52,8 @@ export function AgendaView({
       <div className="flex-1 p-6 space-y-5 overflow-y-auto calendar-scroll" aria-busy="true">
         {[1, 2, 3].map((i) => (
           <div key={i} className="space-y-2.5">
-            <div className="h-4 w-40 rounded bg-slate-900/10 dark:bg-white/10 animate-pulse" />
-            <div className="h-14 w-full rounded-xl bg-slate-900/6 dark:bg-white/6 animate-pulse" />
+            <div className="h-4 w-40 rounded-md bg-slate-900/8 dark:bg-white/10" />
+            <div className="h-14 w-full rounded-xl bg-slate-900/5 dark:bg-white/6" />
           </div>
         ))}
       </div>
@@ -75,7 +75,7 @@ export function AgendaView({
         <button
           type="button"
           onClick={onCreateClick}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-emerald-800 text-white hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-emerald-800 text-white hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors shadow-xs"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Create event</span>
@@ -90,12 +90,12 @@ export function AgendaView({
         const todayMatch = isSameDay(date, today);
         return (
           <section key={date.toISOString()} className="space-y-2.5">
-            <div className="flex items-baseline gap-2 pb-1.5 border-b border-slate-900/10 dark:border-white/10">
+            <div className="sticky top-0 z-10 flex items-baseline gap-2 py-1.5 border-b border-slate-900/10 dark:border-white/10 bg-white/85 dark:bg-[#0c1b18]/85 backdrop-blur-md">
               <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 {date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
               </h3>
               {todayMatch && (
-                <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   · Today
                 </span>
               )}
@@ -109,10 +109,10 @@ export function AgendaView({
                     key={`${ev.calendarId}-${ev.id}`}
                     type="button"
                     onClick={() => onSelectEvent(ev)}
-                    className="w-full flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 px-4 py-3 rounded-xl border text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-emerald-700"
+                    className="w-full flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 px-4 py-3 rounded-xl border text-left transition-all hover:shadow-xs focus-visible:outline-2 focus-visible:outline-emerald-700"
                     style={{
-                      borderColor: hexWithAlpha(color, 0.28),
-                      backgroundColor: hexWithAlpha(color, 0.08),
+                      borderColor: hexWithAlpha(color, 0.3),
+                      backgroundColor: hexWithAlpha(color, 0.1),
                     }}
                   >
                     <div className="w-36 shrink-0 text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">

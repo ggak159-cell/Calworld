@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AlertTriangle, CalendarCheck2, X } from 'lucide-react';
 import type { PendingConfirmation } from '../types/calendar';
 
@@ -14,6 +15,15 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
+  useEffect(() => {
+    if (!confirmation || busy) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmation, busy, onCancel]);
+
   if (!confirmation) return null;
 
   const isDelete = confirmation.kind === 'delete';
@@ -24,8 +34,11 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      onClick={(e) => {
+        if (!busy && e.target === e.currentTarget) onCancel();
+      }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-white/70 dark:border-emerald-200/15 bg-white/95 dark:bg-[#12201d]/95 text-slate-900 dark:text-slate-100 shadow-2xl p-6">
+      <div className="w-full max-w-md rounded-2xl border border-white/80 dark:border-emerald-200/18 bg-white/95 dark:bg-[#0e1f1c]/95 ring-1 ring-inset ring-white/50 dark:ring-white/5 text-slate-900 dark:text-slate-100 shadow-2xl p-6">
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
             <div

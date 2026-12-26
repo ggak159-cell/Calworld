@@ -4,11 +4,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import gsap from 'gsap';
 import type { ForestMode } from '../../types/calendar';
 import {
+  clampFoxXForAspect,
   computeClampedParallax,
   computeWindGust,
   FOREST_CAMERA_BASE_LOOK,
-  FOREST_CAMERA_BASE_POS,
   getForestCameraFov,
+  getForestCameraPosition,
   interpolateMoodPalette,
 } from '../../forest/forestDioramaConfig';
 import {
@@ -134,8 +135,14 @@ export function ThreeForestStage({
     const fog = new THREE.FogExp2(0xbee0ce, 0.0135);
     scene.fog = fog;
 
-    const camera = new THREE.PerspectiveCamera(getForestCameraFov(width / height), width / height, 0.5, 190);
-    camera.position.set(...FOREST_CAMERA_BASE_POS);
+    const initialAspect = width / height;
+    const camera = new THREE.PerspectiveCamera(
+      getForestCameraFov(initialAspect),
+      initialAspect,
+      0.5,
+      195
+    );
+    camera.position.set(...getForestCameraPosition(initialAspect));
     camera.lookAt(...FOREST_CAMERA_BASE_LOOK);
 
     // Studio RoomEnvironment reflection map on every device
@@ -193,8 +200,8 @@ export function ThreeForestStage({
     const environment = createForestEnvironment(textures, windUniforms, dappleUniforms);
     scene.add(environment.group);
 
-    // Articulated Living Wildlife
-    const fox = createFoxCompanion(textures, width < 520 ? -0.8 : -2.6);
+    // Articulated Living Wildlife (aspect-clamped initial spawn so fox never clips on portrait screens)
+    const fox = createFoxCompanion(textures, clampFoxXForAspect(-2.4, initialAspect));
     scene.add(fox.root);
 
     const birds = createSongbirdFlock(textures);
@@ -264,8 +271,9 @@ export function ThreeForestStage({
       });
 
       const pal = interpolateMoodPalette(hourRef.current);
-      if (!pal.isNight && fox.state.celebrateTimer <= 0 && width >= 520) {
-        fox.state.targetX = THREE.MathUtils.clamp(pointer.worldX, -4.6, 4.6);
+      const currentAspect = width / Math.max(1, height);
+      if (!pal.isNight && fox.state.celebrateTimer <= 0 && currentAspect >= 0.65) {
+        fox.state.targetX = clampFoxXForAspect(pointer.worldX, currentAspect);
       }
     };
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
@@ -348,9 +356,21 @@ export function ThreeForestStage({
       const glowT = THREE.MathUtils.smoothstep(currentPalette.mushroomGlow, 0.3, 0.95);
       environment.mushroomCapMat.color
         .setHex(0xb89b78)
-        .lerp(_tmpSun.setHex(0x30e8d0), glowT);
-      environment.mushroomCapMat.emissiveIntensity = glowT * 2.4;
-      environment.mushroomHaloMat.opacity = glowT * 0.65;
+        .lerp(_tmpSun.setHex(0x2fdac4), glowT);
+      environment.mushroomCapMat.emissiveIntensity = glowT * 1.85;
+      environment.mushroomHaloMat.opacity = glowT * 0.34;
+
+      // Drifting valley mist separation tuned gently per mood
+      environment.mistMat.uniforms.uColor.value.set(currentPalette.fogColor);
+      environment.mistMat.uniforms.uOpacity.value = isMinimal
+        ? 0.14
+        : currentPalette.isNight
+          ? 0.18
+          : currentPalette.phase === 'morning'
+            ? 0.38
+            : currentPalette.phase === 'sunset'
+              ? 0.28
+              : 0.22;
 
       // Blend fox fur softly into ambient lighting (no overly bright neon-orange fox at night)
       if (currentPalette.isNight) {
@@ -370,10 +390,13 @@ export function ThreeForestStage({
         fox.materials.cream.envMapIntensity = 0.2;
       }
 
-      // Atmospheric tint on distant ridges (rich Firewatch separation)
-      const ridgeBaseColors = [0x2b555a, 0x3d6d7a, 0x568496];
+      // Atmospheric tint on 4 distant ridges (progressive aerial depth into sky horizon)
+      const ridgeBaseColors = [0x22464b, 0x2f5a63, 0x426f7e, 0x5c899c];
+      const ridgeFogMix = [0.24, 0.36, 0.5, 0.66];
       environment.mountainMats.forEach((mat, idx) => {
-        mat.color.setHex(ridgeBaseColors[idx]).lerp(_tmpFog, 0.32);
+        mat.color
+          .setHex(ridgeBaseColors[idx] ?? 0x426f7e)
+          .lerp(_tmpFog, ridgeFogMix[idx] ?? 0.4);
       });
     };
 
@@ -417,13 +440,17 @@ export function ThreeForestStage({
       windUniforms.uGustStrength.value = gust;
       dappleUniforms.uTime.value = elapsedSec;
       environment.skyMat.uniforms.uTime.value = elapsedSec;
+      environment.mistMat.uniforms.uTime.value = elapsedSec;
       environment.godrayMat.uniforms.uTime.value = elapsedSec;
+
+      const aspect = width / Math.max(1, height);
+      const baseCam = getForestCameraPosition(aspect);
 
       // Update camera 2.5D parallax gently (never clips edges)
       camera.position.set(
-        FOREST_CAMERA_BASE_POS[0] + parallaxState.camOffsetX,
-        FOREST_CAMERA_BASE_POS[1] + parallaxState.camOffsetY,
-        FOREST_CAMERA_BASE_POS[2]
+        baseCam[0] + parallaxState.camOffsetX,
+        baseCam[1] + parallaxState.camOffsetY,
+        baseCam[2]
       );
       camera.lookAt(
         FOREST_CAMERA_BASE_LOOK[0] + parallaxState.lookOffsetX,
@@ -442,7 +469,7 @@ export function ThreeForestStage({
           pointer.worldY,
           currentPalette.isNight,
           calm,
-          width < 520
+          aspect
         );
       }
 
@@ -533,9 +560,7 @@ export function ThreeForestStage({
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
-      if (!loopActive) {
-        renderSingleFrame(0);
-      }
+      renderSingleFrame(0);
     };
     window.addEventListener('resize', handleResize);
 

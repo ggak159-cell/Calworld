@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { footpathZAt, groundHeightAt } from './forestDioramaConfig';
+import { clampFoxXForAspect, footpathZAt, groundHeightAt } from './forestDioramaConfig';
 import { applyBirdFlapShader, type WoodlandTextures } from './forestShaders';
 
 export type FoxBehavior = 'idle' | 'trotting' | 'celebrating' | 'sleeping';
@@ -169,7 +169,15 @@ export function createFoxCompanion(textures: WoodlandTextures, initialX = -2.6):
   bodyGroup.add(torso);
   disposables.push(torsoGeo);
 
-  // Fluffy cream chest ruff seamlessly connecting neck & torso
+  // Fluffy cream chest ruff & soft neck bridge seamlessly connecting torso & head
+  const neckGeo = new THREE.CylinderGeometry(0.135, 0.175, 0.2, 14);
+  const neck = new THREE.Mesh(neckGeo, furMat);
+  neck.position.set(0, 0.52, 0.33);
+  neck.rotation.x = 0.26;
+  neck.castShadow = true;
+  bodyGroup.add(neck);
+  disposables.push(neckGeo);
+
   const ruffGeo = new THREE.SphereGeometry(0.205, 16, 12);
   ruffGeo.scale(0.9, 1.06, 0.84);
   const ruff = new THREE.Mesh(ruffGeo, creamMat);
@@ -394,14 +402,18 @@ export function updateFoxCompanion(
   cursorWorldY: number,
   isNight: boolean,
   calmMode: boolean,
-  isNarrowViewport: boolean
+  viewportAspect: number
 ): void {
   const st = rig.state;
 
-  // On narrow mobile viewports, center fox warmly along the footpath
-  if (isNarrowViewport && !isNight && st.celebrateTimer <= 0) {
-    st.targetX = 0;
+  // Keep fox framed cleanly inside portrait & narrow viewports so neither nose nor tail clips offscreen
+  if (viewportAspect < 0.65 && st.celebrateTimer <= 0) {
+    st.targetX = -0.15;
+  } else {
+    st.targetX = clampFoxXForAspect(st.targetX, viewportAspect);
   }
+  st.x = clampFoxXForAspect(st.x, viewportAspect);
+  st.z = footpathZAt(st.x);
 
   // Determine behavior priority
   if (st.celebrateTimer > 0) {
@@ -423,7 +435,7 @@ export function updateFoxCompanion(
     const speed = calmMode ? 1.8 : 3.4;
     const dx = st.targetX - st.x;
     const step = Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
-    st.x += step;
+    st.x = clampFoxXForAspect(st.x + step, viewportAspect);
     st.z = footpathZAt(st.x);
     const desiredYaw = dx >= 0 ? Math.PI * 0.44 : -Math.PI * 0.44;
     st.facingYaw = THREE.MathUtils.damp(st.facingYaw, desiredYaw, 8.5, dt);

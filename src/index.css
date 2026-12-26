@@ -12,6 +12,8 @@
   #root {
     height: 100%;
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .font-display {
@@ -25,21 +27,22 @@
   user-select: none;
   appearance: none;
   background-color: #ffffff;
-  border: 1px solid #747775;
+  border: 1px solid #8c918e;
   border-radius: 9999px;
   box-sizing: border-box;
-  color: #1f1f1f;
+  color: #1c1f1d;
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: 14px;
   height: 44px;
-  letter-spacing: 0.25px;
+  width: 100%;
+  letter-spacing: 0.15px;
   outline: none;
   overflow: hidden;
   padding: 0 20px;
   position: relative;
   text-align: center;
-  transition: box-shadow 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   vertical-align: middle;
   white-space: nowrap;
   display: inline-flex;
@@ -48,8 +51,12 @@
 }
 
 .gsi-material-button:hover:not(:disabled) {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
-  background-color: #f8fafc;
+  box-shadow: 0 6px 18px -6px rgba(15, 42, 30, 0.28);
+  background-color: #f8faf9;
+}
+
+.gsi-material-button:active:not(:disabled) {
+  transform: scale(0.992);
 }
 
 .gsi-material-button:focus-visible {

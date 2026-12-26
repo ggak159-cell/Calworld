@@ -29,8 +29,8 @@ export interface ForestMoodPalette {
 }
 
 export const FOREST_CAMERA_FOV = 38;
-export const FOREST_CAMERA_BASE_POS: [number, number, number] = [0, 3.15, 17.5];
-export const FOREST_CAMERA_BASE_LOOK: [number, number, number] = [0, 2.25, -4.0];
+export const FOREST_CAMERA_BASE_POS: [number, number, number] = [0, 3.1, 17.6];
+export const FOREST_CAMERA_BASE_LOOK: [number, number, number] = [0, 2.2, -4.5];
 
 /**
  * Keeps the illustrated woodland readable on narrow screens. A wider vertical
@@ -45,35 +45,54 @@ export function getForestCameraFov(aspect: number): number {
 }
 
 /**
- * Deterministic rolling forest terrain height field.
- * Keeps the central foreground clearing gently cradled for the footpath and fox,
- * while flanking woodland banks and distant hills rise naturally.
+ * Pulls the diorama camera subtly back & slightly higher on portrait viewports so the
+ * foreground footpath, fox companion, and layered mountain skyline frame cleanly.
  */
-export function groundHeightAt(x: number, z: number): number {
-  // Subtle clearing depression near foreground center (x in [-6, 6], z in [1.5, 8])
-  const clearingMask =
-    Math.exp(-(x * x) / 48) * Math.exp(-((z - 4.6) * (z - 4.6)) / 18);
-
-  // Side woodland banks rise gently off left & right flanks
-  const bankRise = Math.max(0, Math.abs(x) - 5.2) * 0.14;
-
-  // Back slope rolls upward gently into the pine ridges
-  const backRise = z < -4 ? Math.min(4.8, (-4 - z) * 0.12) : 0;
-
-  // Organic multi-frequency meadow undulations
-  const undulation =
-    Math.sin(x * 0.28 + 0.4) * Math.cos(z * 0.24 - 0.3) * 0.26 +
-    Math.sin(x * 0.65 - z * 0.45) * 0.08;
-
-  const base = -0.82 + bankRise + backRise + undulation * (1 - clearingMask * 0.68);
-  return base - clearingMask * 0.16;
+export function getForestCameraPosition(aspect: number): [number, number, number] {
+  if (aspect < 0.55) return [0, 3.45, 19.6];
+  if (aspect < 0.8) return [0, 3.3, 18.6];
+  return FOREST_CAMERA_BASE_POS;
 }
 
 /**
- * Foreground mossy footpath Z coordinate along X so the fox follows a natural trail.
+ * Clamps the fox companion's horizontal trail coordinate according to viewport aspect
+ * so its full silhouette and plush tail never clip off narrow mobile or tablet screens.
+ */
+export function clampFoxXForAspect(x: number, aspect: number): number {
+  const maxSpan = aspect < 0.55 ? 1.05 : aspect < 0.85 ? 2.1 : 4.5;
+  return Math.max(-maxSpan, Math.min(maxSpan, x));
+}
+
+/**
+ * Deterministic rolling forest terrain height field.
+ * Cradles the central foreground clearing gently for the footpath and fox,
+ * while flanking woodland hillocks and back slopes roll organically into the ridge vista.
+ */
+export function groundHeightAt(x: number, z: number): number {
+  // Subtle clearing depression near foreground center (x in [-6.5, 6.5], z in [1.2, 8.2])
+  const clearingMask =
+    Math.exp(-(x * x) / 50) * Math.exp(-((z - 4.6) * (z - 4.6)) / 18);
+
+  // Rolling mossy side banks flanking left & right
+  const bankRise = Math.max(0, Math.abs(x) - 5.0) * 0.145;
+
+  // Back slope rolls upward gently into layered evergreen ridges
+  const backRise = z < -3.5 ? Math.min(5.2, (-3.5 - z) * 0.13) : 0;
+
+  // Sculpted painterly meadow undulations
+  const undulation =
+    Math.sin(x * 0.25 + 0.35) * Math.cos(z * 0.22 - 0.3) * 0.28 +
+    Math.sin(x * 0.58 - z * 0.42) * 0.085;
+
+  const base = -0.82 + bankRise + backRise + undulation * (1 - clearingMask * 0.72);
+  return base - clearingMask * 0.18;
+}
+
+/**
+ * Foreground mossy footpath Z coordinate along X so the fox follows a graceful S-curve trail.
  */
 export function footpathZAt(x: number): number {
-  return 4.85 + Math.sin(x * 0.26) * 0.42;
+  return 4.85 + Math.sin(x * 0.24 + 0.2) * 0.46;
 }
 
 /**
@@ -87,10 +106,10 @@ export function computeClampedParallax(
   const cx = Math.max(-1, Math.min(1, normX)) * strength;
   const cy = Math.max(-1, Math.min(1, normY)) * strength;
   return {
-    camOffsetX: Math.max(-0.95, Math.min(0.95, cx * 0.92)),
-    camOffsetY: Math.max(-0.34, Math.min(0.38, -cy * 0.34)),
-    lookOffsetX: Math.max(-0.55, Math.min(0.55, cx * 0.45)),
-    lookOffsetY: Math.max(-0.22, Math.min(0.25, -cy * 0.18)),
+    camOffsetX: Math.max(-0.85, Math.min(0.85, cx * 0.78)),
+    camOffsetY: Math.max(-0.28, Math.min(0.32, -cy * 0.28)),
+    lookOffsetX: Math.max(-0.48, Math.min(0.48, cx * 0.38)),
+    lookOffsetY: Math.max(-0.18, Math.min(0.22, -cy * 0.15)),
   };
 }
 
@@ -131,108 +150,108 @@ const MOOD_PRESETS: Record<TimePhase, ForestMoodPalette> = {
     phase: 'morning',
     label: 'Morning Mist',
     isNight: false,
-    skyZenith: '#3F7FA3',
-    skyMid: '#8EC4D4',
-    skyHorizon: '#F6DFB6',
-    skyGround: '#AEC9B4',
-    fogColor: '#CCE0D4',
-    fogDensity: 0.0155,
-    sunColor: '#FFE4AE',
-    sunIntensity: 2.35,
-    sunDirection: [-0.52, 0.36, -0.77],
-    hemiSkyColor: '#9CCFE3',
-    hemiGroundColor: '#2B4C38',
+    skyZenith: '#387696',
+    skyMid: '#84BECC',
+    skyHorizon: '#F9DFB8',
+    skyGround: '#A2C2AC',
+    fogColor: '#D6E2D0',
+    fogDensity: 0.0145,
+    sunColor: '#FFE5AE',
+    sunIntensity: 2.25,
+    sunDirection: [-0.46, 0.32, -0.83],
+    hemiSkyColor: '#9CD1E2',
+    hemiGroundColor: '#2B4B36',
     hemiIntensity: 1.0,
-    rimColor: '#FFF1CA',
-    godrayColor: '#FFF0C2',
-    godrayIntensity: 0.65,
+    rimColor: '#FFF0C2',
+    godrayColor: '#FFF1C6',
+    godrayIntensity: 0.62,
     starIntensity: 0,
     moonGlow: 0,
     fireflyIntensity: 0,
-    pollenIntensity: 0.85,
-    leafIntensity: 0.45,
-    mushroomGlow: 0.12,
-    exposure: 1.04,
+    pollenIntensity: 0.78,
+    leafIntensity: 0.4,
+    mushroomGlow: 0.08,
+    exposure: 1.03,
   },
   afternoon: {
     phase: 'afternoon',
     label: 'Sunlit Canopy',
     isNight: false,
-    skyZenith: '#205B94',
-    skyMid: '#5DA6CF',
-    skyHorizon: '#BBDAD4',
+    skyZenith: '#1E588F',
+    skyMid: '#58A2CB',
+    skyHorizon: '#CFE4D7',
     skyGround: '#7AA88C',
-    fogColor: '#98C4BA',
-    fogDensity: 0.0115,
+    fogColor: '#A9CEC2',
+    fogDensity: 0.011,
     sunColor: '#FFF2CC',
-    sunIntensity: 2.65,
-    sunDirection: [0.34, 0.62, -0.71],
-    hemiSkyColor: '#94CBE8',
-    hemiGroundColor: '#244A2C',
-    hemiIntensity: 1.04,
+    sunIntensity: 2.55,
+    sunDirection: [0.34, 0.6, -0.72],
+    hemiSkyColor: '#92CAE8',
+    hemiGroundColor: '#23492D',
+    hemiIntensity: 1.02,
     rimColor: '#E9F8CF',
-    godrayColor: '#FFF4C8',
-    godrayIntensity: 0.52,
+    godrayColor: '#FFF5CE',
+    godrayIntensity: 0.54,
     starIntensity: 0,
     moonGlow: 0,
     fireflyIntensity: 0,
-    pollenIntensity: 0.8,
-    leafIntensity: 0.62,
-    mushroomGlow: 0.08,
-    exposure: 1.04,
+    pollenIntensity: 0.75,
+    leafIntensity: 0.56,
+    mushroomGlow: 0.05,
+    exposure: 1.03,
   },
   sunset: {
     phase: 'sunset',
     label: 'Golden Sunset',
     isNight: false,
-    skyZenith: '#242954',
-    skyMid: '#9B454B',
-    skyHorizon: '#F9AD64',
-    skyGround: '#8E4E3D',
-    fogColor: '#AC604D',
-    fogDensity: 0.0135,
-    sunColor: '#FFAC5E',
-    sunIntensity: 2.45,
-    sunDirection: [0.16, 0.14, -0.97],
-    hemiSkyColor: '#C9786C',
-    hemiGroundColor: '#251E2E',
-    hemiIntensity: 0.86,
-    rimColor: '#FFCE85',
-    godrayColor: '#FFB264',
-    godrayIntensity: 0.78,
-    starIntensity: 0.18,
+    skyZenith: '#252452',
+    skyMid: '#A64656',
+    skyHorizon: '#FCA75C',
+    skyGround: '#8D493D',
+    fogColor: '#BA6553',
+    fogDensity: 0.0138,
+    sunColor: '#FFA657',
+    sunIntensity: 2.35,
+    sunDirection: [0.14, 0.16, -0.97],
+    hemiSkyColor: '#D67C74',
+    hemiGroundColor: '#281C2E',
+    hemiIntensity: 0.85,
+    rimColor: '#FFCE88',
+    godrayColor: '#FFB366',
+    godrayIntensity: 0.72,
+    starIntensity: 0.2,
     moonGlow: 0,
-    fireflyIntensity: 0.52,
-    pollenIntensity: 0.35,
-    leafIntensity: 0.8,
-    mushroomGlow: 0.32,
+    fireflyIntensity: 0.48,
+    pollenIntensity: 0.3,
+    leafIntensity: 0.72,
+    mushroomGlow: 0.24,
     exposure: 1.02,
   },
   night: {
     phase: 'night',
     label: 'Starry Firefly Night',
     isNight: true,
-    skyZenith: '#050C1B',
-    skyMid: '#0B1E35',
-    skyHorizon: '#163848',
-    skyGround: '#0A1E24',
-    fogColor: '#0F2733',
-    fogDensity: 0.0165,
+    skyZenith: '#050B1C',
+    skyMid: '#0A1D36',
+    skyHorizon: '#163B4D',
+    skyGround: '#091B22',
+    fogColor: '#102A37',
+    fogDensity: 0.0155,
     sunColor: '#8ECAE6',
-    sunIntensity: 1.05,
+    sunIntensity: 1.02,
     sunDirection: [-0.15, 0.42, -0.89],
-    hemiSkyColor: '#275470',
-    hemiGroundColor: '#0B1B1D',
-    hemiIntensity: 0.68,
+    hemiSkyColor: '#2B5B78',
+    hemiGroundColor: '#0A1A1D',
+    hemiIntensity: 0.66,
     rimColor: '#5EEAD4',
     godrayColor: '#7AC4DC',
-    godrayIntensity: 0.1,
+    godrayIntensity: 0.08,
     starIntensity: 1.0,
     moonGlow: 1.0,
-    fireflyIntensity: 1.0,
-    pollenIntensity: 0.03,
-    leafIntensity: 0.1,
-    mushroomGlow: 1.0,
+    fireflyIntensity: 0.95,
+    pollenIntensity: 0.02,
+    leafIntensity: 0.08,
+    mushroomGlow: 0.95,
     exposure: 1.0,
   },
 };

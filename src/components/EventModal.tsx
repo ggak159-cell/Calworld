@@ -30,6 +30,15 @@ export function EventModal({
     setError(null);
   }, [initialDraft, open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open || !draft) return null;
 
   const writableCalendars = calendars.filter(
@@ -50,14 +59,17 @@ export function EventModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-2xl border border-white/75 dark:border-emerald-200/15 bg-white/95 dark:bg-[#12201d]/95 text-slate-900 dark:text-slate-100 shadow-2xl p-6 space-y-4"
+        className="w-full max-w-lg rounded-2xl border border-white/80 dark:border-emerald-200/18 bg-white/94 dark:bg-[#0e1f1c]/95 ring-1 ring-inset ring-white/50 dark:ring-white/5 text-slate-900 dark:text-slate-100 shadow-2xl p-6 space-y-4"
       >
         <div className="flex items-center justify-between gap-4">
           <h2 id="event-modal-title" className="font-display text-xl font-semibold">

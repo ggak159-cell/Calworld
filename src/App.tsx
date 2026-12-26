@@ -386,8 +386,8 @@ export default function App() {
   }, [selectedDate, viewMode]);
 
   const glassContainer = isSunset
-    ? 'bg-amber-50/92 border-amber-100/90 text-stone-900'
-    : 'bg-white/92 dark:bg-[#0d1c1a]/92 border-white/80 dark:border-emerald-200/20 text-slate-900 dark:text-slate-50';
+    ? 'bg-amber-50/90 border-amber-100/90 text-stone-900 ring-1 ring-inset ring-white/55'
+    : 'bg-white/90 dark:bg-[#0c1b18]/90 border-white/80 dark:border-emerald-200/18 text-slate-900 dark:text-slate-50 ring-1 ring-inset ring-white/45 dark:ring-white/5';
 
   return (
     <div className="relative h-screen w-screen overflow-hidden flex flex-col">
@@ -413,7 +413,7 @@ export default function App() {
 
       {isCheckingAuth ? (
         <main className="relative z-10 flex-1 flex items-center justify-center p-6 pointer-events-none">
-          <div className={`px-6 py-4 rounded-2xl border backdrop-blur-xl text-sm ${glassContainer}`}>
+          <div className={`px-6 py-4 rounded-2xl border backdrop-blur-xl text-sm shadow-lg ${glassContainer}`}>
             Checking Google session…
           </div>
         </main>
@@ -426,10 +426,10 @@ export default function App() {
           isSunset={isSunset}
         />
       ) : (
-        <main className="relative z-10 flex-1 min-h-0 px-3 sm:px-6 pb-8 sm:pb-14 pt-2 flex flex-col pointer-events-none">
+        <main className="relative z-10 flex-1 min-h-0 px-3 sm:px-6 pb-9 sm:pb-16 pt-2 flex flex-col pointer-events-none">
           <div
             ref={perchContainerRef}
-            className={`pointer-events-auto flex-1 min-h-0 w-full max-w-[1380px] mx-auto rounded-2xl border backdrop-blur-xl shadow-[0_24px_70px_-22px_rgba(10,28,22,0.36)] flex flex-col md:flex-row overflow-hidden ${glassContainer}`}
+            className={`pointer-events-auto flex-1 min-h-0 w-full max-w-[1380px] mx-auto rounded-2xl border backdrop-blur-xl shadow-[0_28px_75px_-22px_rgba(8,24,18,0.42)] flex flex-col md:flex-row overflow-hidden ${glassContainer}`}
           >
             {/* Collapsible Left Sidebar */}
             <CalendarSidebar
@@ -550,6 +550,7 @@ export default function App() {
                   selectedDate={selectedDate}
                   events={events}
                   loading={loadingEvents}
+                  hasEnabledCalendars={enabledCalendarIds.size > 0 || calendars.length === 0}
                   onSelectEvent={openEditModal}
                   onCreateAtSlot={(date, hour) => openCreateModal(date, hour)}
                 />
@@ -591,7 +592,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-900 text-white text-xs font-medium shadow-lg"
+          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-950/92 dark:bg-emerald-800/95 backdrop-blur-md border border-emerald-200/20 text-white text-xs font-medium shadow-xl"
         >
           {toast}
         </div>

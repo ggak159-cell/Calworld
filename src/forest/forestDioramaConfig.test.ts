@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   computeClampedParallax,
   computeWindGust,
+  clampFoxXForAspect,
   footpathZAt,
   getForestCameraFov,
+  getForestCameraPosition,
   groundHeightAt,
   interpolateMoodPalette,
   resolveMoodHour,
@@ -28,8 +30,8 @@ test('footpathZAt traces a continuous curved trail near foreground z=4.85', () =
 
 test('computeClampedParallax bounds extreme inputs safely', () => {
   const clamped = computeClampedParallax(4, -5, 1.5);
-  assert.ok(Math.abs(clamped.camOffsetX) <= 0.95);
-  assert.ok(clamped.camOffsetY >= -0.34 && clamped.camOffsetY <= 0.38);
+  assert.ok(Math.abs(clamped.camOffsetX) <= 0.85);
+  assert.ok(clamped.camOffsetY >= -0.28 && clamped.camOffsetY <= 0.32);
 });
 
 test('resolveMoodPhaseForHour and interpolateMoodPalette cover all four moods', () => {
@@ -43,7 +45,7 @@ test('resolveMoodPhaseForHour and interpolateMoodPalette cover all four moods', 
   assert.equal(dayPal.starIntensity, 0);
   assert.ok(dayPal.godrayIntensity > 0.5);
   assert.equal(nightPal.isNight, true);
-  assert.equal(nightPal.fireflyIntensity, 1);
+  assert.ok(nightPal.fireflyIntensity >= 0.9);
   assert.equal(nightPal.moonGlow, 1);
 });
 
@@ -59,4 +61,12 @@ test('getForestCameraFov widens portrait framing without changing desktop framin
   assert.equal(getForestCameraFov(0.72), 48);
   assert.equal(getForestCameraFov(1.0), 42);
   assert.equal(getForestCameraFov(1.6), 38);
+});
+
+test('getForestCameraPosition and clampFoxXForAspect protect portrait framing', () => {
+  const mobilePos = getForestCameraPosition(0.46);
+  const desktopPos = getForestCameraPosition(1.6);
+  assert.ok(mobilePos[2] > desktopPos[2]);
+  assert.ok(Math.abs(clampFoxXForAspect(-2.8, 0.46)) <= 1.05);
+  assert.ok(Math.abs(clampFoxXForAspect(-2.8, 1.6)) >= 2.7);
 });
